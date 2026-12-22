@@ -99,8 +99,8 @@ $('#exp').onclick=()=>{let a=document.createElement('a');a.href=URL.createObject
 $('#imp').onchange=async e=>{try{let j=JSON.parse(await e.target.files[0].text()),list=Array.isArray(j)?j:j.customers;
  let rows=list.map(x=>{let d={photo:x.photo||''};for(let k in F)d[k]=String(x[k]??x[F[k]]??x[F[k].replace(' *','')]??'');if(!d.name)throw 0;d.rest=String(num(d.total)-num(d.paid));return rec(String(x.id||uid()).replace(/[^\w-]/g,''),d)});
  await snapshot();for(let r of rows)await put(r);await changed();alert('تم استرجاع '+rows.length)}catch{alert('الملف مش بالشكل المطلوب، ومحصلش أي تغيير')}e.target.value=''};
-for(let k of['url','key','em'])$('#'+k).value=ls.getItem(k)||'';
-$('#login').onclick=async()=>{for(let k of['url','key','em'])ls[k]=$('#'+k).value.trim().replace(/\/$/,'');try{await auth('password',{email:ls.em,password:$('#pw').value});$('#pw').value='';delete ls.err;await sync();alert(ls.err||'تم')}catch(e){alert('الدخول فشل، راجع البيانات والنت')}};
+const DEF={url:'https://vyjndusvfpzbshzgfoum.supabase.co',key:'sb_publishable_cu4wLxYXjuFqfmzp-niYTQ_5vTU_nRW',em:'sharble423@gmail.com'};for(let k of['url','key','em'])$('#'+k).value=DEF[k];
+$('#login').onclick=async()=>{for(let k of['url','key','em'])ls[k]=$('#'+k).value.trim().trim().replace(/\/$/,'');try{await auth('password',{email:ls.em,password:$('#pw').value});$('#pw').value='';delete ls.err;await sync();alert(ls.err||'تم')}catch(e){alert('الدخول فشل، راجع البيانات والنت')}};
 onoffline=status;ononline=sync;document.onvisibilitychange=()=>{if(!document.hidden){daily();sync()}};
 (async()=>{let o=indexedDB.open('sharbl',1);o.onupgradeneeded=()=>{for(let s of['c','s'])o.result.createObjectStore(s,{keyPath:'id'})};db=await rq(o);await load();edit(null);status();await daily();sync();setInterval(()=>{daily();sync()},60000);
  navigator.serviceWorker?.register('sw.js');navigator.storage?.persist?.()})();
