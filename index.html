@@ -54,7 +54,7 @@ const CH={needle:['نصف إبرة','إبرة كاملة','بدون إبرة'],f
 function field(k){let l=`<label>${F[k]}</label>`;
  if(CH[k])return l+`<input type="hidden" id="${k}"><div class="row ch" data-k="${k}">${CH[k].map(v=>`<button type="button">${v}</button>`).join('')}</div>`;
  if(k=='notes'||k=='extras')return l+`<textarea id="${k}" rows="3"></textarea>`;
- return l+`<input id="${k}" ${/^(m\d|total|paid|rest)$/.test(k)?'inputmode="decimal"':k=='phone'?'type="tel"':''} ${k=='rest'?'readonly':''}>`}
+ return l+`<input id="${k}" ${/^(m[1-79]|total|paid|rest)$/.test(k)?'inputmode="decimal"':k=='phone'?'type="tel"':''} ${k=='rest'?'readonly':''}>`}
 const sec=(t,ks,pre='')=>`<section><h3>${t}</h3>${pre}${ks.split(' ').map(field).join('')}</section>`;
 $('#form').innerHTML=sec('بيانات العميل','name town phone',`<label>صورة العميل</label><img id="ph" hidden alt="صورة العميل"><div class="row"><label class="btn">الكاميرا<input type="file" accept="image/*" capture="environment" hidden class="pic"></label><label class="btn">من التليفون<input type="file" accept="image/*" hidden class="pic"></label><button id="nopic">إزالة الصورة</button></div>`)
 +sec('التفصيلة','type extras needle fit')+sec('المقاسات (سم)','m1 m2 m3 m4 m5 m6 m7 m8 m9')+sec('الحساب (جنيه)','total paid rest')+`<section>${field('notes')}</section><div class="row"><button class="p" id="save">حفظ بيانات العميل</button><button id="clear">مسح الخانات</button><button class="d" id="del" hidden>مسح العميل ده</button></div>`;
