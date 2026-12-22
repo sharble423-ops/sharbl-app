@@ -79,7 +79,7 @@ function cards(){let q=lat($('#q').value).trim().toLowerCase();
 async function changed(){await load();status();cards();sync()}
 async function snapshot(id=new Date().toLocaleString('sv',{timeZone:'Africa/Cairo'})){await load();if(!live().length)return;await put({id,rows:live()},'s');let k=await rq(st('s').getAllKeys());for(let x of k.slice(0,-10))await rq(st('s','readwrite').delete(x))}
 async function daily(){let [day,time]=new Date().toLocaleString('sv',{timeZone:'Africa/Cairo'}).split(' ');let due=time>='21'?day:new Date(Date.parse(day)-864e5).toISOString().slice(0,10);if((ls.day||'')<due){await snapshot(day+' يومية');ls.day=due;sync()}}
-async function api(path,o={},retry=1){let r=await fetch(ls.url+path,{...o,headers:{apikey:ls.getItem('key'),'Content-Type':'application/json',...(ls.tok&&{Authorization:'Bearer '+ls.tok}),...o.headers}});
+async function api(path,o={},retry=1){let r=await fetch(ls.getItem('url')+path,{...o,headers:{apikey:ls.getItem('key'),'Content-Type':'application/json',...(ls.tok&&{Authorization:'Bearer '+ls.tok}),...o.headers}});
  if(r.status==401&&retry&&ls.ref){await auth('refresh_token',{refresh_token:ls.ref});return api(path,o,0)}
  if(!r.ok)throw Error(r.status);let t=await r.text();return t?JSON.parse(t):null}
 async function auth(g,body){delete ls.tok;let j=await api('/auth/v1/token?grant_type='+g,{method:'POST',body:JSON.stringify(body)},0);ls.tok=j.access_token;ls.ref=j.refresh_token}
@@ -116,8 +116,8 @@ $('#exp').onclick=()=>{let a=document.createElement('a');a.href=URL.createObject
 $('#imp').onchange=async e=>{try{let j=JSON.parse(await e.target.files[0].text()),list=Array.isArray(j)?j:j.customers;
  let rows=list.map(x=>{let d={photo:x.photo||''};for(let k in F)d[k]=String(x[k]??x[F[k]]??x[F[k].replace(' *','')]??'');if(!d.name)throw 0;d.rest=String(num(d.total)-num(d.paid));return rec(String(x.id||uid()).replace(/[^\w-]/g,''),d)});
  await snapshot();for(let r of rows)await put(r);await changed();alert('تم استرجاع '+rows.length)}catch{alert('الملف مش بالشكل المطلوب، ومحصلش أي تغيير')}e.target.value=''};
-const DEF={url:'https://vyjndusvfpzbshzgfoum.supabase.co',key:'sb_publishable_cu4wLxYXjuFqfmzp-niYTQ_5vTU_nRW',em:'sharble423@gmail.com'};for(let k of['url','key','em'])$('#'+k).value=DEF[k];
-$('#login').onclick=async()=>{for(let k of['url','key','em'])ls[k]=$('#'+k).value.trim().trim().replace(/\/$/,'');try{await auth('password',{email:ls.em,password:$('#pw').value});$('#pw').value='';delete ls.err;await sync();alert(ls.err||'تم')}catch(e){alert('الدخول فشل، راجع البيانات والنت')}};
+const DEF={url:'https://vyjndusvfpzbshzgfoum.supabase.co',key:'sb_publishable_cu4wLxYXjuFqfmzp-niYTQ_5vTU_nRW',em:'sharble423@gmail.com'};for(let k of['url','key','em']){$('#'+k).value=DEF[k];ls.setItem(k,DEF[k])}
+$('#login').onclick=async()=>{for(let k of['url','key','em'])ls.setItem(k,$('#'+k).value.trim().replace(/\/$/,''));try{await auth('password',{email:ls.getItem('em'),password:$('#pw').value});$('#pw').value='';delete ls.err;await sync();alert(ls.err||'تم')}catch(e){alert('الدخول فشل، راجع البيانات والنت')}};
 onoffline=status;ononline=sync;document.onvisibilitychange=()=>{if(!document.hidden){daily();sync()}};
 (async()=>{let o=indexedDB.open('sharbl',1);o.onupgradeneeded=()=>{for(let s of['c','s'])o.result.createObjectStore(s,{keyPath:'id'})};db=await rq(o);await load();edit(null);status();await daily();sync();setInterval(()=>{daily();sync()},60000);
  navigator.serviceWorker?.register('sw.js');navigator.storage?.persist?.()})();
