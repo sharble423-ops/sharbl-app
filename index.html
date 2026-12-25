@@ -29,6 +29,16 @@ nav button{flex:1}
 .mid b{font:italic 700 46px Georgia,'Times New Roman',serif;background:linear-gradient(90deg,#ffb340,#ff7eb6,#7ee0d2);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;letter-spacing:0}
 .ph2{font:italic 700 22px Georgia,serif;background:linear-gradient(90deg,#ffb340,#ff7eb6,#7ee0d2);-webkit-background-clip:text;background-clip:text;color:transparent;margin-top:2px}
 .tagline{color:#e8d9ae;font-weight:700;margin-top:8px;font-size:16px}
+nav button{padding:8px 4px}
+#mic{flex:.82;background:linear-gradient(180deg,#ffe9a8,#e8c15a 55%,#c99a2e);color:#140f02;border-color:#ffe9a8;border-radius:16px;box-shadow:0 0 18px rgba(232,193,90,.5),inset 0 1px 0 rgba(255,255,255,.65);gap:5px;font-size:16px}
+#mic svg{width:25px;height:25px;flex:0 0 auto}
+#mic.listening{background:linear-gradient(180deg,#ff9a8a,#c62828);color:#fff;border-color:#ff9a8a;animation:micpulse 1s infinite}
+@keyframes micpulse{50%{box-shadow:0 0 30px rgba(255,80,60,.9)}}
+#vbox{position:fixed;left:10px;right:10px;bottom:calc(82px + env(safe-area-inset-bottom));max-width:580px;margin:auto;z-index:3;background:rgba(10,9,6,.97);border:1px solid #c99a2e;border-radius:16px;padding:12px 42px 12px 14px;box-shadow:0 10px 34px rgba(0,0,0,.75),0 0 18px rgba(232,193,90,.25)}
+#vclose{position:absolute;top:6px;left:6px;min-height:34px;width:34px;padding:0;border-radius:50%;font-size:20px;line-height:1}
+#vst{color:#ffd76e;font-weight:700}
+#vsaid{margin-top:8px;padding:10px;border:1px dashed #6b5518;border-radius:10px;color:#fff;background:#050505;white-space:pre-wrap;max-height:32vh;overflow:auto}
+.vfilled{border-color:#ffd76e!important;box-shadow:0 0 18px rgba(255,215,110,.75)!important}
 [hidden]{display:none!important}
 </style></head><body>
 <header><div class="hero">
@@ -42,7 +52,8 @@ nav button{flex:1}
 <section><h3>السحابة</h3><input id="url" placeholder="Project URL" dir="ltr"><input id="key" placeholder="anon / publishable key" dir="ltr"><input id="em" type="email" placeholder="الإيميل" dir="ltr"><input id="pw" type="password" placeholder="كلمة السر" dir="ltr"><div class="row"><button class="p" id="login">دخول ومزامنة</button></div></section>
 <section><h3>النسخ الاحتياطية</h3><div class="row"><button id="snap">خد نسخة دلوقتي</button><button id="exp">تصدير المقاسات (JSON)</button></div><label>استرجاع من ملف<input type="file" id="imp" accept=".json,application/json"></label><div id="snaps"></div></section>
 </div></main>
-<nav><button data-v="form">عميل جديد</button><button data-v="list">العملاء</button><button data-v="set">الإعدادات</button></nav>
+<div id="vbox" hidden><button type="button" id="vclose" aria-label="إغلاق رسالة الصوت">×</button><div id="vst">قول: الاسم فلان، الطول 145، الكم 60، الوسع 70… أو: هات مقاس فلان، عدّل مقاس فلان، قول مقاس فلان</div><div id="vsaid" hidden></div></div>
+<nav><button data-v="form">عميل جديد</button><button data-v="list">العملاء</button><button data-v="set">الإعدادات</button><button type="button" id="mic" aria-label="إدخال المقاسات بالصوت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3" fill="currentColor" stroke="none"></rect><circle cx="12" cy="6" r="1.1" fill="#ffe9a8" stroke="none"></circle><path d="M5.5 11a6.5 6.5 0 0 0 13 0"></path><path d="M12 17.5V21"></path><path d="M8.5 21h7"></path></svg><span id="miclabel">المايك</span></button></nav>
 <script>
 const $=s=>document.querySelector(s),ls=localStorage;
 let db,all=[],cur=null,photo='',busy=0,again=0;
@@ -67,6 +78,142 @@ function sync_ui(){document.querySelectorAll('.ch').forEach(r=>[...r.children].f
  $('#rest').value=num($('#total').value)-num($('#paid').value);$('#pb').innerHTML=calls($('#phone').value)}
 function edit(r){cur=r;for(let k in F)$('#'+k).value=r?.d[k]??'';setPhoto(r?.d.photo||'');$('#del').hidden=!r;sync_ui();show('form')}
 function show(v){for(let x of['form','list','set'])$('#'+x).hidden=x!=v;if(v=='list')cards();if(v=='set')snaps();scrollTo(0,0)}
+const showVoice=()=>{$('#vbox').hidden=false};
+/* الإدخال بالصوت: كلام واحد يتوزع على الخانات حسب اسم كل خانة */
+const VALIAS=[
+ ['name',['اسم العميل','الاسم','اسم']],['town',['البلد','بلده','بلد']],['phone',['رقم الموبايل','رقم التليفون','رقم الهاتف','الموبايل','التليفون','الهاتف']],
+ ['type',['نوع التفصيلة','نوع التفصيله','التفصيلة','التفصيله']],['extras',['إضافات','اضافات','إضافة','اضافه']],
+ ['needle',['الإبرة','الابرة','الابره','إبرة','ابرة','ابره']],['fit',['الوسع تحب إيه','الوسع تحب ايه','تحب الوسع','الوسع المطلوب']],
+ ['m2',['طول الكم']],['m4',['وسع الكم']],['m6',['طول القبة','طول القبه']],['m7',['وسع القبة','وسع القبه']],['m8',['وسع الحجر']],
+ ['m1',['الطول','طول']],['m3',['الوسع','وسع']],['m5',['الخنقة','الخنقه','خنقة','خنقه']],['m9',['الشطفة','الشطفه','شطفة','شطفه']],
+ ['m2',['الكم','كم']],['m6',['القبة','القبه']],['m8',['الحجر']],
+ ['total',['إجمالي الحساب','اجمالي الحساب','الإجمالي','الاجمالي','الحساب كله','الحساب']],['paid',['المقدم','المدفوع','دفع']],
+ ['rest',['الباقي']],['notes',['ملاحظات','ملحوظة','ملحوظه']]];
+const vnorm=s=>lat(s).toLowerCase().replace(/[إأآ]/g,'ا').replace(/ى/g,'ي').replace(/[ً-ٰٟ]/g,'')
+ .replace(/(\d)\.(\d)/g,'$1٫$2').replace(/[،,؛;:.!?؟"“”'()\-–—]/g,' ').replace(/٫/g,'.').replace(/\s+/g,' ').trim();
+function vsegments(text){let s=' '+vnorm(text)+' ',hits=[];
+ for(let [k,aliases] of VALIAS)for(let a of aliases){let na=vnorm(a);
+  for(let pre of [' ',' و',' ثم ']){let needle=pre+na+' ',i=0;
+   while((i=s.indexOf(needle,i))>=0){hits.push({k,start:i+pre.length-(pre==' '?1:0),aliasStart:i+(pre==' '?1:pre.length),end:i+pre.length+na.length,len:na.length});i+=needle.length}}}
+ hits.sort((a,b)=>a.start-b.start||b.len-a.len);
+ let picked=[];for(let h of hits){if(picked.some(p=>h.aliasStart<p.end&&h.end>p.aliasStart))continue;picked.push(h)}
+ picked.sort((a,b)=>a.start-b.start);
+ return picked.map((h,i)=>({k:h.k,value:s.slice(h.end,picked[i+1]?picked[i+1].start:s.length).trim()}))}
+const NW={'صفر':0,'واحد':1,'واحدة':1,'واحده':1,'اتنين':2,'اثنين':2,'اثنان':2,'تلاتة':3,'تلاته':3,'ثلاثة':3,'ثلاثه':3,'أربعة':4,'اربعة':4,'اربعه':4,'خمسة':5,'خمسه':5,'ستة':6,'سته':6,'سبعة':7,'سبعه':7,'تمانية':8,'تمانيه':8,'ثمانية':8,'ثمانيه':8,'تسعة':9,'تسعه':9,'عشرة':10,'عشره':10,'حداشر':11,'اتناشر':12,'تلاتاشر':13,'اربعتاشر':14,'خمستاشر':15,'ستاشر':16,'سبعتاشر':17,'تمنتاشر':18,'تسعتاشر':19,'عشرين':20,'تلاتين':30,'ثلاثين':30,'أربعين':40,'اربعين':40,'خمسين':50,'ستين':60,'سبعين':70,'تمانين':80,'ثمانين':80,'تسعين':90,'مية':100,'ميه':100,'مئة':100,'مائه':100,'ميتين':200,'مائتين':200,'تلتمية':300,'تلتميه':300,'ثلاثمائة':300,'ربعمية':400,'ربعمية':400,'اربعمية':400,'اربعمية':400,'خمسمية':500,'خمسميه':500,'ستمية':600,'ستميه':600,'سبعمية':700,'سبعميه':700,'تمنمية':800,'تمنميه':800,'تسعمية':900,'تسعميه':900,'ألف':1000,'الف':1000,'ألفين':2000,'الفين':2000};
+const FR={'نصف':.5,'نص':.5,'ربع':.25,'تلت':1/3,'ثلث':1/3};
+const vtok=t=>t[0]=='و'&&(NW[t.slice(1)]!=null||FR[t.slice(1)]!=null)?t.slice(1):t;
+function vnum(value){let toks=vnorm(value).split(' ').filter(Boolean),total=0,cur=0,seen=false,minus=0,dec=null;
+ for(let i=0;i<toks.length;i++){let raw=toks[i],t=vtok(raw);
+  if(['سم','سنتيمتر','سنتيمترات','جنيه','جنيها','جنيهات','بس','فقط'].includes(t))continue;
+  if(t=='الا'||t=='إلا'){let f=FR[vtok(toks[++i]||'')];if(f)minus+=f;continue}
+  if(t=='فاصلة'||t=='فاصله'){dec='';continue}
+  if(t=='متر'||t=='مترا'){if(!cur)cur=100;seen=true;continue}
+  if(t=='مترين'){cur+=200;seen=true;continue}
+  let f=FR[t];if(f!=null){if(cur>=1||seen)cur+=f;else cur=f;seen=true;continue}
+  let n=/^\d+(?:\.\d+)?$/.test(t)?parseFloat(t):NW[t];
+  if(n==null)continue;seen=true;
+  if(dec!=null){dec+=String(Math.trunc(n));continue}
+  if(n>=1000){total+=(cur||1)*n;cur=0}
+  else if(n>=100)cur+=n;
+  else if(cur>=100&&n<100)cur+=n;
+  else cur+=n}
+ if(!seen)return null;let out=total+cur-minus;if(dec)out+=parseFloat('0.'+dec);
+ return Math.round(out*1000)/1000}
+function vphone(value){let out='';for(let raw of vnorm(value).split(' ')){let t=vtok(raw);
+  if(/^\d+$/.test(t))out+=t;else if(NW[t]!=null&&NW[t]<10)out+=NW[t]}
+ return out.length>=7?out:''}
+function vclean(value){let toks=value.trim().split(/\s+/).filter(Boolean);
+ while(toks.length&&['اكتب','اكتبي','حط','حطي','خلي','خليه','خليها','هو','هي','يكون','تكون','يساوي','بقى','بقي','يعني','من','فضلك'].includes(toks[0]))toks.shift();
+ while(toks.length&&['و','ثم'].includes(toks[toks.length-1]))toks.pop();
+ return toks.join(' ')}
+const vname=s=>vnorm(s).replace(/ة/g,'ه').replace(/(^|\s)ال(?=\S)/g,'$1').trim();
+function findCustomer(query){let q=vname(query),qt=q.split(' ').filter(Boolean);
+ let scored=live().map(r=>{let n=vname(r.d.name),nt=n.split(' '),score=0;
+  if(n==q)score=100;else if(n.startsWith(q))score=80;else if(n.includes(q))score=70;
+  else score=qt.filter(t=>nt.includes(t)).length*20+(qt[0]&&nt[0]==qt[0]?15:0);
+  return{r,score}}).filter(x=>x.score>=20).sort((a,b)=>b.score-a.score);
+ if(!scored.length)return{matches:[]};
+ let top=scored.filter(x=>x.score==scored[0].score);
+ return top.length==1?{r:top[0].r,matches:top.map(x=>x.r)}:{matches:top.map(x=>x.r)}}
+function speakText(text){if(!('speechSynthesis' in window))return false;
+ speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(text);u.lang='ar-EG';u.rate=.92;
+ let v=speechSynthesis.getVoices().find(v=>/^ar/i.test(v.lang));if(v)u.voice=v;
+ u.onstart=()=>{showVoice();$('#miclabel').textContent='بيقول…'};
+ u.onend=u.onerror=()=>{$('#miclabel').textContent='المايك'};
+ speechSynthesis.speak(u);return true}
+function detailsText(r){let d=r.d,order=['name','town','phone','type','extras','needle','fit','m1','m2','m3','m4','m5','m6','m7','m8','m9','total','paid','rest','notes'];
+ return 'مقاس '+d.name+'. '+order.map(k=>{let label=F[k].replace(' *',''),val=String(d[k]??'').trim();
+  if(k=='phone'&&val)val=val.split('').join(' ');
+  if(k=='rest'){let n=num(val);return n>0?'الباقي عليه '+n+' جنيه':n<0?'ليه عندك '+(-n)+' جنيه':'الحساب خالص، مفيش باقي'}
+  if(k=='total')label='إجمالي الحساب';if(k=='paid')label='المقدم اللي اداه';
+  return label+' '+(val||'مش مكتوب')+(k=='total'||k=='paid'?' جنيه':'')}).join('. ')+'.'}
+function splitCommandName(rest){let m=rest.match(/\s+(الاسم|البلد|رقم الموبايل|نوع التفصيلة|نوع التفصيله|اضافات|إضافات|الابرة|الابره|الطول|طول الكم|الكم|الوسع|وسع الكم|الخنقة|الخنقه|طول القبة|طول القبه|وسع القبة|وسع القبه|وسع الحجر|الحجر|الشطفة|الشطفه|اجمالي الحساب|إجمالي الحساب|الحساب|المقدم|الملاحظات|ملاحظات)\s+/);
+ let name=(m?rest.slice(0,m.index):rest).replace(/\s+(من فضلك|لو سمحت|دلوقتي)$/,'').trim();
+ return{name,fields:m?rest.slice(m.index+1):''}}
+function voiceCommand(text){let s=vnorm(text),m,kind='';
+ if(m=s.match(/(?:^|\s)(?:قول|قولي|قوللي|اقرا|ايه)\s+(?:لي\s+)?(?:المقاس|مقاس|مقاسات|تفاصيل)\s+(?:الخاص\s+)?(?:ب|ل)?\s*(.+)$/))kind='read';
+ else if(m=s.match(/(?:^|\s)المقاس الخاص\s+(?:ب|ل)\s*(.+)$/))kind='read';
+ else if(m=s.match(/(?:^|\s)(هات|جيب|افتح|عدل|غير)\s+(?:لي\s+)?(?:المقاس|مقاس|مقاسات|بيانات|عميل)\s+(?:الخاص\s+)?(?:ب|ل)?\s*(.+)$/))kind=/عدل|غير/.test(m[1])?'edit':'fetch';
+ else if(m=s.match(/(?:^|\s)(?:دور على|ابحث عن)\s+(?:عميل\s+)?(.+)$/))kind='fetch';
+ if(!kind)return false;
+ let{name,fields}=splitCommandName(m[m.length-1]);if(!name)return false;showVoice();
+ let found=findCustomer(name),said=$('#vsaid');said.hidden=false;said.textContent='سمعت: '+text.trim();
+ if(!found.r){vstop();
+  let msg=found.matches.length?'لقيت أكتر من واحد باسم '+name+': '+found.matches.map(r=>r.d.name).join('، ')+'. قول الاسم كامل':'مش لاقي عميل باسم '+name;
+  $('#vst').textContent=msg;
+  if(found.matches.length){$('#q').value=name;show('list')}
+  speakText(msg);return true}
+ let r=found.r;
+ if(kind=='read'){let key=r.id+'|'+r.updated;if(vlastRead==key)return true;vlastRead=key;vstop();
+  let details=detailsText(r);said.textContent=details;
+  $('#vst').textContent='بقولك مقاس '+r.d.name+' بالترتيب، دوس المايك لو عايز توقف الكلام';
+  if(!speakText(details))$('#vst').textContent='المتصفح ده مش بيدعم قراءة الصوت، التفاصيل مكتوبة تحت';
+  return true}
+ edit(r);
+ $('#vst').textContent=(kind=='edit'?'فتحت مقاس '+r.d.name+' للتعديل، قول التعديل وبعدين دوس إيقاف واحفظ':'جبت مقاس '+r.d.name);
+ if(fields){let changed=applyVoice(fields);
+  $('#vst').textContent='فتحت مقاس '+r.d.name+(changed.length?' وعدّلت: '+changed.join('، '):'')+' — راجع ودوس إيقاف وبعدين احفظ'}
+ return true}
+function applyVoice(text,final=false){if(final&&voiceCommand(text))return[];
+ let filled=[],restWanted=null;
+ for(let seg of vsegments(text)){let value=vclean(seg.value);if(!value)continue;let k=seg.k,out='';
+  if(['name','town','type','extras','notes'].includes(k))out=value;
+  else if(k=='phone')out=vphone(value);
+  else if(k=='needle')out=/بدون|من غير/.test(value)?'بدون إبرة':/كاملة|كامله/.test(value)?'إبرة كاملة':/نصف|نص/.test(value)?'نصف إبرة':'';
+  else if(k=='fit')out=/ضيق/.test(value)?'ضيق':/مظبوط|مزبوط/.test(value)?'مظبوط':/واسع/.test(value)?'واسع':'';
+  else if(k=='m8'&&/واسع/.test(value))out=/جدا جدا|جدًا جدًا/.test(value)?'واسع جدًا جدًا':/جدا|جدًا/.test(value)?'واسع جدًا':'واسع';
+  else{let n=vnum(value);if(n==null)continue;
+   if(k=='rest'){restWanted=n;continue}
+   if(['m1','m2','m3','m4','m5','m6','m9'].includes(k)&&n>0&&n<=3)n*=100;
+   if(k=='m7'){let opts=[3,2.5,2,1.5,1,.5];n=opts.reduce((a,b)=>Math.abs(b-n)<Math.abs(a-n)?b:a)}
+   out=String(Math.round(n*100)/100)}
+  if(out==='')continue;let el=$('#'+k);el.value=out;el.classList.add('vfilled');
+  setTimeout(()=>el.classList.remove('vfilled'),3000);
+  if(!filled.includes(F[k].replace(' *','')))filled.push(F[k].replace(' *',''))}
+ if(restWanted!=null&&num($('#total').value)&&!$('#paid').value)$('#paid').value=num($('#total').value)-restWanted;
+ sync_ui();
+ showVoice();let said=$('#vsaid');said.hidden=!text.trim();said.textContent=text.trim()?'سمعت: '+text.trim():'';
+ $('#vst').textContent=filled.length?'اتكتب في: '+filled.join('، ')+' — راجع الخانات قبل الحفظ':'لسه ما فهمتش خانة واضحة، قول اسم الخانة وبعدها القيمة';
+ return filled}
+let vrec=null,vwant=false,vfinal='',vlastRead='';
+function vstop(){vwant=false;try{vrec?.stop()}catch{}}
+$('#vclose').onclick=()=>{$('#vbox').hidden=true};
+$('#mic').onclick=()=>{showVoice();if('speechSynthesis' in window&&speechSynthesis.speaking){speechSynthesis.cancel();$('#miclabel').textContent='المايك';$('#vst').textContent='وقفت الكلام';return}
+ if(vwant)return vstop();
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){$('#vst').textContent='المتصفح ده مش بيدعم الإدخال بالصوت، افتح التطبيق من كروم واسمح بالمايك';return}
+ vfinal='';vlastRead='';vwant=true;vrec=new SR();vrec.lang='ar-EG';vrec.continuous=true;vrec.interimResults=true;vrec.maxAlternatives=1;
+ vrec.onstart=()=>{$('#mic').classList.add('listening');$('#miclabel').textContent='بيسمعك';$('#vst').textContent='اتكلم براحتك: قول الخانات وقيمها، أو هات مقاس فلان، أو قول مقاس فلان'};
+ vrec.onresult=e=>{let interim='';
+  for(let i=e.resultIndex;i<e.results.length;i++){let t=e.results[i][0].transcript.trim();
+   if(e.results[i].isFinal){if(t&&!vfinal.endsWith(t))vfinal=(t.startsWith(vfinal.trim())&&vfinal.trim()?t:vfinal+' '+t).trim()}
+   else interim+=' '+t}
+  applyVoice((vfinal+' '+interim).trim(),!interim.trim())};
+ vrec.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture'].includes(e.error)){vwant=false;$('#vst').textContent='المايك مش مسموح له، اسمح للمايك من إعدادات المتصفح وجرب تاني'}
+  else if(e.error=='network'){$('#vst').textContent='الإدخال بالصوت محتاج نت، اتأكد من النت وجرب تاني'}};
+ vrec.onend=()=>{if(vwant){setTimeout(()=>{if(vwant)try{vrec.start()}catch{}},300);return}
+  $('#mic').classList.remove('listening');$('#miclabel').textContent='المايك'};
+ try{vrec.start()}catch{$('#vst').textContent='معرفتش أشغل المايك، جرب تدوس تاني'}};
 const rq=r=>new Promise((y,n)=>{r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)});
 const st=(s,m='readonly')=>db.transaction(s,m).objectStore(s);
 const put=(r,s='c')=>rq(st(s,'readwrite').put(r));
