@@ -135,22 +135,37 @@ function findCustomer(query){let q=vname(query),qt=q.split(' ').filter(Boolean);
  if(!scored.length)return{matches:[]};
  let top=scored.filter(x=>x.score==scored[0].score);
  return top.length==1?{r:top[0].r,matches:top.map(x=>x.r)}:{matches:top.map(x=>x.r)}}
+let vSpeakGen=0,vAudio=null;
+function vBeep(f=880,d=.12){try{vAudio=vAudio||new(window.AudioContext||window.webkitAudioContext)();
+ let o=vAudio.createOscillator(),g=vAudio.createGain();o.frequency.value=f;g.gain.value=.08;
+ o.connect(g);g.connect(vAudio.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,vAudio.currentTime+d);o.stop(vAudio.currentTime+d)}catch{}}
 function speakText(text,cb){if(!('speechSynthesis' in window)){cb&&cb();return false}
- speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(text);u.lang='ar-EG';u.rate=.92;
- let v=speechSynthesis.getVoices().find(v=>/^ar/i.test(v.lang));if(v)u.voice=v;
- u.onstart=()=>{showVoice();$('#miclabel').textContent='بيقول…'};
- u.onend=u.onerror=()=>{$('#miclabel').textContent=vwant?'بيسمعك':'المايك';cb&&cb()};
- speechSynthesis.speak(u);return true}
+ let gen=++vSpeakGen;speechSynthesis.cancel();
+ let parts=String(text).split(/(?<=\.)\s+/),chunks=[];
+ for(let part of parts){if(chunks.length&&chunks[chunks.length-1].length+part.length<150)chunks[chunks.length-1]+=' '+part;else chunks.push(part)}
+ let i=0,keep=setInterval(()=>{if(gen==vSpeakGen)try{speechSynthesis.resume()}catch{}},4000);
+ let next=()=>{if(gen!=vSpeakGen)return clearInterval(keep);
+  if(i>=chunks.length){clearInterval(keep);$('#miclabel').textContent=vwant?'بيسمعك':'المايك';cb&&cb();return}
+  let u=new SpeechSynthesisUtterance(chunks[i++]);u.lang='ar-EG';u.rate=1.05;
+  let v=speechSynthesis.getVoices().find(v=>/^ar/i.test(v.lang));if(v)u.voice=v;
+  let done=false,wd=setTimeout(()=>{if(!done&&gen==vSpeakGen){done=true;try{speechSynthesis.cancel()}catch{}next()}},Math.max(5000,u.text.length*220));
+  u.onstart=()=>{showVoice();$('#miclabel').textContent='بيقول…'};
+  u.onend=u.onerror=()=>{if(done)return;done=true;clearTimeout(wd);next()};
+  speechSynthesis.speak(u)};
+ next();return true}
 function vSpeakResume(msg){showVoice();$('#vst').textContent=msg;
- if(vwant&&vrec){vhold=true;try{vrec.stop()}catch{}
-  if(!speakText(msg,()=>{vhold=false;if(vwant)setTimeout(()=>{if(vwant&&!vhold)try{vrec.start()}catch{}},250)})){vhold=false;try{vrec.start()}catch{}}}
+ if(vwant){vhold=true;try{vrec?.stop()}catch{}
+  speakText(msg,()=>{vhold=false;vBeep(880,.1);if(vwant)setTimeout(vStartRec,120)})}
  else speakText(msg)}
 function detailsText(r){let d=r.d,order=['name','town','phone','type','extras','needle','fit','m1','m2','m3','m4','m5','m6','m7','m8','m9','total','paid','rest','notes'];
- return 'مقاس '+d.name+'. '+order.map(k=>{let label=F[k].replace(' *',''),val=String(d[k]??'').trim();
+ return 'مقاس '+d.name+'. '+order.filter(k=>String(d[k]??'').trim()||k=='rest').map(k=>{let label=F[k].replace(' *',''),val=String(d[k]??'').trim();
   if(k=='phone'&&val)val=val.split('').join(' ');
   if(k=='rest'){let n=num(val);return n>0?'الباقي عليه '+n+' جنيه':n<0?'ليه عندك '+(-n)+' جنيه':'الحساب خالص، مفيش باقي'}
   if(k=='total')label='إجمالي الحساب';if(k=='paid')label='المقدم اللي اداه';
-  return label+' '+(val||'مش مكتوب')+(k=='total'||k=='paid'?' جنيه':'')}).join('. ')+'.'}
+  return label+' '+val+(k=='total'||k=='paid'?' جنيه':'')}).join('. ')+'.'}
+function measText(r){let d=r.d,keys=['m1','m2','m3','m4','m5','m6','m7','m8','m9'];
+ let parts=keys.filter(k=>String(d[k]??'').trim()).map(k=>F[k]+' '+d[k]);
+ return 'مقاسات '+d.name+(parts.length?': '+parts.join('، '):' مش مكتوبة')}
 function splitCommandName(rest){let m=rest.match(/\s+(الاسم|البلد|رقم الموبايل|نوع التفصيلة|نوع التفصيله|اضافات|إضافات|الابرة|الابره|الطول|طول الكم|الكم|الوسع|وسع الكم|الخنقة|الخنقه|طول القبة|طول القبه|وسع القبة|وسع القبه|وسع الحجر|الحجر|الشطفة|الشطفه|اجمالي الحساب|إجمالي الحساب|الحساب|المقدم|الملاحظات|ملاحظات)\s+/);
  let name=(m?rest.slice(0,m.index):rest).replace(/\s+(من فضلك|لو سمحت|دلوقتي)$/,'').trim();
  return{name,fields:m?rest.slice(m.index+1):''}}
@@ -173,8 +188,10 @@ function vNeedCustomer(name,text,act){showVoice();let said=$('#vsaid');said.hidd
 function vAwaitAnswer(s,text){let t=s.replace(/^(عايز|محتاج|اعرف|أعرف|قول|قولي)\s+/,'').trim();
  if(/حساب|عليه كام|الباقي/.test(t)){let name=t.replace(/حساب|عليه كام|الباقي|العميل|بتاع/g,' ').replace(/\s+/g,' ').trim();
   if(name)return voiceCommand('حساب '+name)}
+ let meas=/مقاس/.test(t);
  let name=t.replace(/المقاسات|مقاسات|المقاس|مقاس|العميل|بتاع/g,' ').replace(/\s+/g,' ').trim();
  if(!name){vAwait=true;vSay('محتاج تعرف إيه؟ المقاسات ولا الحساب؟ قول اسم العميل');return true}
+ if(meas)return vNeedCustomer(name,text,r=>{vSay(measText(r));return true});
  return voiceCommand('قول مقاس '+name)}
 function voiceCommand(text){let s=vnorm(text),m,kind='';
  if(m=s.match(/^(?:يا\s+)?(شاربل|شربل)(?:\s+(.+))?$/)){vlastRead='';
@@ -184,7 +201,12 @@ function voiceCommand(text){let s=vnorm(text),m,kind='';
   vSay('محتاج تعرف إيه؟ المقاسات ولا الحساب؟ قول اسم العميل');return true}
  if(vAwait){vAwait=false;
   if(!/(الاسم|الطول|الكم|الوسع|الخنقة|الخنقه|القبة|القبه|الحجر|الشطفة|الشطفه|المقدم)\s+\S/.test(s))return vAwaitAnswer(s,text)}
- if(/^(وقف|اسكت|خلاص كده|خلاص)$/.test(s)){vstop();showVoice();$('#vst').textContent='وقفت السمع';return true}
+ if(/^(مساعده|مساعدة|الاوامر|الأوامر|اعمل ايه|اقول ايه)$/.test(s)){vSay('قول شاربل وأنا أسألك محتاج تعرف إيه. أو قول ابحث عن فلان، هات مقاس فلان، عدّل مقاس فلان، قول مقاس فلان، عليه كام فلان، احفظ، افتح العملاء، عميل جديد، أو قول الخانات وقيمها وأنا أكتبها. ولما تخلص قول وقف');return true}
+ if(/^(انا فين|أنا فين|فين انا|فين أنا)$/.test(s)){vSay(!$('#list').hidden?'انت في قائمة العملاء، عندك '+live().length+' عميل':!$('#set').hidden?'انت في الإعدادات':'انت في استمارة '+($('#name').value.trim()||'عميل جديد'));return true}
+ if(/^(راجع|اقرا اللي اتكتب|قول اللي اتكتب|راجع الاستماره|راجع الاستمارة)$/.test(s)){
+  let pairs=Object.keys(F).filter(k=>$('#'+k).value.trim()).map(k=>F[k].replace(' *','')+' '+$('#'+k).value.trim());
+  vSay(pairs.length?'اللي مكتوب: '+pairs.join('، '):'الاستمارة فاضية، لسه ما اتكتبش حاجة');return true}
+ if(/^(وقف|اسكت|خلاص كده|خلاص)$/.test(s)){vstop();showVoice();$('#vst').textContent='وقفت السمع';vBeep(440,.18);speakText('تمام، وقفت السمع');return true}
  if(m=s.match(/(?:^|\s)(?:ابحث|بحث|دور|فتش)\s+(?:لي\s+)?(?:عن|علي|بالاسم|باسم)?\s*(?:عميل\s+)?(.+)$/))return vSearch(splitCommandName(m[1]).name,text);
  if(/^(افتح |هات |روح )?(العملاء|قائمه العملاء|قائمة العملاء|كل العملاء)$/.test(s)){$('#q').value='';show('list');vSay('دي قائمة العملاء، عندك '+live().length+' عميل');return true}
  if(/^(افتح )?(عميل جديد|استماره جديده|استمارة جديدة)$/.test(s)){
@@ -228,12 +250,22 @@ function voiceCommand(text){let s=vnorm(text),m,kind='';
   vSpeakResume(details);$('#vst').textContent='بقولك مقاس '+r.d.name+' بالترتيب، دوس المايك لو عايز توقف الكلام';
   return true}
  edit(r);
- $('#vst').textContent=(kind=='edit'?'فتحت مقاس '+r.d.name+' للتعديل، قول التعديل وبعدين دوس إيقاف واحفظ':'جبت مقاس '+r.d.name);
  if(fields){let changed=applyVoice(fields);
-  $('#vst').textContent='فتحت مقاس '+r.d.name+(changed.length?' وعدّلت: '+changed.join('، '):'')+' — راجع ودوس إيقاف وبعدين احفظ'}
+  vSay('فتحت مقاس '+r.d.name+(changed.length?' وعدّلت '+changed.join('، '):'')+'، راجع وقول احفظ')}
+ else vSay(kind=='edit'?'فتحت مقاس '+r.d.name+' للتعديل، قول التعديل وبعدين قول احفظ':'جبت مقاس '+r.d.name)
  return true}
-function applyVoice(text,final=false,chunk=''){if(final&&chunk&&voiceCommand(chunk)){vfinal='';return[]}
- let filled=[],restWanted=null;
+let vExecSig='';
+function vInterimCmd(t){let s=vnorm(t);if(!s||s==vExecSig)return;
+ let exact=name=>{let f=findCustomer(name);return f.r&&vname(f.r.d.name)==vname(name)};
+ let fire=()=>{vExecSig=s;vfinal='';voiceCommand(t)};
+ if(/^(يا\s+)?(شاربل|شربل)$/.test(s))return fire();
+ let m=s.match(/^(?:ابحث عن|دور علي|هات مقاس|جيب مقاس|افتح مقاس|عدل مقاس|قول مقاس|قولي مقاس|حساب|عليه كام|مقاسات|مقاس)\s+(.+)$/);
+ if(m&&exact(splitCommandName(m[1]).name))return fire();
+ if(vAwait&&exact(s))return fire()}
+function applyVoice(text,final=false,chunk=''){
+ if(final&&chunk&&vnorm(chunk)==vExecSig){vExecSig='';vfinal='';return[]}
+ if(final&&chunk&&voiceCommand(chunk)){vfinal='';return[]}
+ let filled=[],pairs=[],restWanted=null;
  for(let seg of vsegments(text)){let value=vclean(seg.value);if(!value)continue;let k=seg.k,out='';
   if(['name','town','type','extras','notes'].includes(k))out=value;
   else if(k=='phone')out=vphone(value);
@@ -247,31 +279,52 @@ function applyVoice(text,final=false,chunk=''){if(final&&chunk&&voiceCommand(chu
    out=String(Math.round(n*100)/100)}
   if(out==='')continue;let el=$('#'+k);el.value=out;el.classList.add('vfilled');
   setTimeout(()=>el.classList.remove('vfilled'),3000);
-  if(!filled.includes(F[k].replace(' *','')))filled.push(F[k].replace(' *',''))}
+  if(!filled.includes(F[k].replace(' *',''))){filled.push(F[k].replace(' *',''));pairs.push(F[k].replace(' *','')+' '+out)}}
  if(restWanted!=null&&num($('#total').value)&&!$('#paid').value)$('#paid').value=num($('#total').value)-restWanted;
  sync_ui();
  showVoice();let said=$('#vsaid');said.hidden=!text.trim();said.textContent=text.trim()?'سمعت: '+text.trim():'';
  $('#vst').textContent=filled.length?'اتكتب في: '+filled.join('، ')+' — راجع الخانات قبل الحفظ':'لسه ما فهمتش خانة واضحة، قول اسم الخانة وبعدها القيمة';
+ if(final&&chunk&&vwant){if(pairs.length)vSpeakResume('اتكتب '+pairs.join('، '));
+  else if(chunk.trim().length>2)vSpeakResume('ما فهمتش، قول اسم الخانة وبعدها القيمة، أو قول شاربل')}
  return filled}
-let vrec=null,vwant=false,vhold=false,vAwait=false,vfinal='',vlastRead='';
-function vstop(){vwant=false;vhold=false;vAwait=false;try{vrec?.stop()}catch{}}
-$('#vclose').onclick=()=>{$('#vbox').hidden=true};
-$('#mic').onclick=()=>{showVoice();if('speechSynthesis' in window&&speechSynthesis.speaking){speechSynthesis.cancel();vhold=false;$('#miclabel').textContent=vwant?'بيسمعك':'المايك';$('#vst').textContent='وقفت الكلام';if(vwant)try{vrec.start()}catch{}return}
- if(vwant)return vstop();
- const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){$('#vst').textContent='المتصفح ده مش بيدعم الإدخال بالصوت، افتح التطبيق من كروم واسمح بالمايك';return}
- vfinal='';vlastRead='';vAwait=false;vhold=false;vwant=true;vrec=new SR();vrec.lang='ar-EG';vrec.continuous=true;vrec.interimResults=true;vrec.maxAlternatives=1;
- vrec.onstart=()=>{$('#mic').classList.add('listening');$('#miclabel').textContent='بيسمعك';if(!vfinal&&!vAwait)$('#vst').textContent='بيسمعك، قول شاربل وأنا أرد عليك، أو قول الخانات وقيمها، أو ابحث عن فلان'};
- vrec.onresult=e=>{let interim='',chunk='';
+let vrec=null,vwant=false,vhold=false,vAwait=false,vfinal='',vlastRead='',vLastHeard=0,vWatch=null,vLock=null,vStarting=false;
+function vstop(){vwant=false;vhold=false;vAwait=false;vSpeakGen++;try{speechSynthesis.cancel()}catch{}
+ try{vrec?.stop()}catch{}clearInterval(vWatch);try{vLock?.release()}catch{}vLock=null;
+ $('#mic').classList.remove('listening');$('#miclabel').textContent='المايك'}
+async function vWakeLock(){try{vLock=await navigator.wakeLock?.request('screen')}catch{}}
+function vScheduleRestart(ms=400){setTimeout(()=>{if(vwant&&!vhold)vStartRec()},ms)}
+function vStartRec(){if(!vwant||vhold||vStarting)return;
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
+ try{vrec?.abort()}catch{}
+ vrec=new SR();vrec.lang='ar-EG';vrec.continuous=true;vrec.interimResults=true;vrec.maxAlternatives=1;
+ vrec.onstart=()=>{vStarting=false;vLastHeard=Date.now();$('#mic').classList.add('listening');$('#miclabel').textContent='بيسمعك';
+  if(!vfinal&&!vAwait)$('#vst').textContent='بيسمعك، قول شاربل وأنا أرد عليك، أو قول الخانات وقيمها، أو ابحث عن فلان'};
+ vrec.onresult=e=>{vLastHeard=Date.now();let interim='',chunk='';
   for(let i=e.resultIndex;i<e.results.length;i++){let t=e.results[i][0].transcript.trim();
    if(e.results[i].isFinal){if(t&&!vfinal.endsWith(t)){chunk=(chunk+' '+t).trim();vfinal=(t.startsWith(vfinal.trim())&&vfinal.trim()?t:vfinal+' '+t).trim()}}
    else interim+=' '+t}
+  if(interim.trim()&&!chunk)vInterimCmd(interim.trim());
   applyVoice((vfinal+' '+interim).trim(),!interim.trim()&&!!chunk,chunk)};
- vrec.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture'].includes(e.error)){vwant=false;$('#vst').textContent='المايك مش مسموح له، اسمح للمايك من إعدادات المتصفح وجرب تاني'}
-  else if(e.error=='network'){$('#vst').textContent='الإدخال بالصوت محتاج نت، اتأكد من النت وجرب تاني'}};
- vrec.onend=()=>{if(vwant){if(!vhold)setTimeout(()=>{if(vwant&&!vhold)try{vrec.start()}catch{}},300);return}
-  $('#mic').classList.remove('listening');$('#miclabel').textContent='المايك'};
- try{vrec.start()}catch{$('#vst').textContent='معرفتش أشغل المايك، جرب تدوس تاني'}};
+ vrec.onerror=e=>{vStarting=false;
+  if(['not-allowed','service-not-allowed','audio-capture'].includes(e.error)){vwant=false;clearInterval(vWatch);
+   $('#mic').classList.remove('listening');$('#miclabel').textContent='المايك';
+   $('#vst').textContent='المايك مش مسموح له، اسمح للمايك من إعدادات المتصفح وجرب تاني'}
+  else if(e.error=='network'){$('#vst').textContent='الإدخال بالصوت محتاج نت، هستنى النت وأكمل لوحدي';vScheduleRestart(3000)}};
+ vrec.onend=()=>{vStarting=false;if(vwant&&!vhold)vScheduleRestart(150)};
+ vStarting=true;try{vrec.start()}catch{vStarting=false;vScheduleRestart(800)}
+ setTimeout(()=>vStarting=false,1500)}
+$('#vclose').onclick=()=>{$('#vbox').hidden=true};
+$('#mic').onclick=()=>{showVoice();
+ if('speechSynthesis' in window&&speechSynthesis.speaking){vSpeakGen++;speechSynthesis.cancel();vhold=false;
+  $('#miclabel').textContent=vwant?'بيسمعك':'المايك';$('#vst').textContent='وقفت الكلام';if(vwant)vScheduleRestart(150);return}
+ if(vwant){vstop();$('#vst').textContent='وقفت السمع';vBeep(440,.18);speakText('تمام، وقفت السمع');return}
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){$('#vst').textContent='المتصفح ده مش بيدعم الإدخال بالصوت، افتح التطبيق من كروم واسمح بالمايك';
+  speakText('المتصفح ده مش بيدعم الصوت، افتح التطبيق من كروم');return}
+ vfinal='';vlastRead='';vAwait=false;vhold=false;vwant=true;vLastHeard=Date.now();vWakeLock();
+ clearInterval(vWatch);vWatch=setInterval(()=>{if(vwant&&!vhold&&Date.now()-vLastHeard>20000){vLastHeard=Date.now();vStartRec()}},4000);
+ vBeep(660,.1);vSay('أنا سامعك، قول شاربل أو قول المقاسات')};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&vwant){vWakeLock();vScheduleRestart(300)}});
 const rq=r=>new Promise((y,n)=>{r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)});
 const st=(s,m='readonly')=>db.transaction(s,m).objectStore(s);
 const put=(r,s='c')=>rq(st(s,'readwrite').put(r));
