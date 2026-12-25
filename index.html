@@ -52,7 +52,7 @@ nav button{padding:8px 4px}
 <section><h3>السحابة</h3><input id="url" placeholder="Project URL" dir="ltr"><input id="key" placeholder="anon / publishable key" dir="ltr"><input id="em" type="email" placeholder="الإيميل" dir="ltr"><input id="pw" type="password" placeholder="كلمة السر" dir="ltr"><div class="row"><button class="p" id="login">دخول ومزامنة</button></div></section>
 <section><h3>النسخ الاحتياطية</h3><div class="row"><button id="snap">خد نسخة دلوقتي</button><button id="exp">تصدير المقاسات (JSON)</button></div><label>استرجاع من ملف<input type="file" id="imp" accept=".json,application/json"></label><div id="snaps"></div></section>
 </div></main>
-<div id="vbox" hidden><button type="button" id="vclose" aria-label="إغلاق رسالة الصوت">×</button><div id="vst">قول: الاسم فلان، الطول 145، الكم 60، الوسع 70… أو: هات مقاس فلان، عدّل مقاس فلان، قول مقاس فلان</div><div id="vsaid" hidden></div></div>
+<div id="vbox" hidden><button type="button" id="vclose" aria-label="إغلاق رسالة الصوت">×</button><div id="vst">قول: الاسم فلان، الطول 145، الكم 60، الوسع 70… أو: ابحث عن فلان، هات مقاس فلان، عدّل مقاس فلان، قول مقاس فلان، احفظ</div><div id="vsaid" hidden></div></div>
 <nav><button data-v="form">عميل جديد</button><button data-v="list">العملاء</button><button data-v="set">الإعدادات</button><button type="button" id="mic" aria-label="إدخال المقاسات بالصوت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3" fill="currentColor" stroke="none"></rect><circle cx="12" cy="6" r="1.1" fill="#ffe9a8" stroke="none"></circle><path d="M5.5 11a6.5 6.5 0 0 0 13 0"></path><path d="M12 17.5V21"></path><path d="M8.5 21h7"></path></svg><span id="miclabel">المايك</span></button></nav>
 <script>
 const $=s=>document.querySelector(s),ls=localStorage;
@@ -150,11 +150,53 @@ function detailsText(r){let d=r.d,order=['name','town','phone','type','extras','
 function splitCommandName(rest){let m=rest.match(/\s+(الاسم|البلد|رقم الموبايل|نوع التفصيلة|نوع التفصيله|اضافات|إضافات|الابرة|الابره|الطول|طول الكم|الكم|الوسع|وسع الكم|الخنقة|الخنقه|طول القبة|طول القبه|وسع القبة|وسع القبه|وسع الحجر|الحجر|الشطفة|الشطفه|اجمالي الحساب|إجمالي الحساب|الحساب|المقدم|الملاحظات|ملاحظات)\s+/);
  let name=(m?rest.slice(0,m.index):rest).replace(/\s+(من فضلك|لو سمحت|دلوقتي)$/,'').trim();
  return{name,fields:m?rest.slice(m.index+1):''}}
+
+function vSay(msg){showVoice();$('#vst').textContent=msg;speakText(msg)}
+function vSearch(query,text){showVoice();let said=$('#vsaid');said.hidden=false;said.textContent='سمعت: '+text.trim();
+ let q=vname(query);
+ let matches=live().filter(r=>vname(r.d.name).includes(q)||vname(r.d.town||'').includes(q)||String(r.d.phone||'').includes(query.replace(/\D/g,'')||'\0'));
+ if(!matches.length){let f=findCustomer(query);matches=f.r?[f.r]:f.matches}
+ $('#q').value=matches.length==1?matches[0].d.name:query;show('list');vstop();
+ let msg=matches.length==1?'لقيت '+matches[0].d.name+'، ظاهر قدامك في العملاء':
+  matches.length?'لقيت '+matches.length+' عملاء: '+matches.map(r=>r.d.name).join('، '):
+  'مش لاقي حد باسم '+query;
+ $('#vst').textContent=msg;speakText(msg);return true}
+function vNeedCustomer(name,text,act){showVoice();let said=$('#vsaid');said.hidden=false;said.textContent='سمعت: '+text.trim();
+ let found=findCustomer(name);
+ if(!found.r){vstop();let msg=found.matches.length?'لقيت أكتر من واحد باسم '+name+': '+found.matches.map(r=>r.d.name).join('، ')+'. قول الاسم كامل':'مش لاقي عميل باسم '+name;
+  $('#vst').textContent=msg;if(found.matches.length){$('#q').value=name;show('list')}speakText(msg);return true}
+ return act(found.r)}
 function voiceCommand(text){let s=vnorm(text),m,kind='';
+ if(/^(وقف|اسكت|خلاص كده|خلاص)$/.test(s)){vstop();showVoice();$('#vst').textContent='وقفت السمع';return true}
+ if(m=s.match(/(?:^|\s)(?:ابحث|بحث|دور|فتش)\s+(?:لي\s+)?(?:عن|علي|بالاسم|باسم)?\s*(?:عميل\s+)?(.+)$/))return vSearch(splitCommandName(m[1]).name,text);
+ if(/^(افتح |هات |روح )?(العملاء|قائمه العملاء|قائمة العملاء|كل العملاء)$/.test(s)){$('#q').value='';show('list');vstop();vSay('دي قائمة العملاء، عندك '+live().length+' عميل');return true}
+ if(/^(افتح )?(عميل جديد|استماره جديده|استمارة جديدة)$/.test(s)){
+  if(Object.keys(F).some(k=>$('#'+k).value.trim())){vstop();vSay('في بيانات مكتوبة في الاستمارة ولسه ما اتحفظتش، احفظها الأول أو امسح الخانات');return true}
+  edit(null);vstop();vSay('استمارة عميل جديد فاضية، دوس المايك وقول البيانات');return true}
+ if(/^(افتح )?(الاعدادات|الإعدادات)$/.test(s)){show('set');vstop();vSay('دي الإعدادات');return true}
+ if(/^(احفظ|احفظ العميل|سجل|سجل العميل|حفظ)$/.test(s)){vstop();showVoice();
+  if(!$('#name').value.trim()){$('#vst').textContent='اكتب اسم العميل الأول وبعدين قول احفظ';speakText('اكتب اسم العميل الأول وبعدين قول احفظ');return true}
+  let nm=$('#name').value.trim();$('#save').click();$('#vst').textContent='حفظت '+nm;speakText('حفظت '+nm);return true}
+ if(/^(امسح الخانات|فضي الخانات|فضى الخانات)$/.test(s)){vstop();showVoice();$('#clear').click();return true}
+ if(/^(كم عميل|كام عميل|عدد العملاء)( عندي)?$/.test(s)){vstop();vSay('عندك '+live().length+' عميل');return true}
+ if(m=s.match(/(?:^|\s)(?:عليه كام|باقي|حساب)\s+(?:العميل\s+)?(.+?)(?:\s+كام)?$/))
+  return vNeedCustomer(splitCommandName(m[1]).name,text,r=>{vstop();let d=r.d,n=num(d.rest);
+   vSay(d.name+'، إجمالي الحساب '+num(d.total)+' جنيه، اداك مقدم '+num(d.paid)+' جنيه، '+(n>0?'والباقي عليه '+n+' جنيه':n<0?'وليه عندك '+(-n)+' جنيه':'والحساب خالص'));return true});
+ if(m=s.match(/(?:^|\s)(اتصل|كلم|اتصال)\s+(?:ب|على)?\s*(.+)$/))
+  return vNeedCustomer(splitCommandName(m[2]).name,text,r=>{vstop();let ph=String(r.d.phone||'').replace(/\D/g,'');
+   if(!ph){vSay(r.d.name+' مش مكتوب له رقم موبايل');return true}
+   vSay('بتصل بـ'+r.d.name);location.href='tel:'+ph;return true});
+ if(m=s.match(/(?:^|\s)(?:واتساب|وتساب)\s+(?:ل|ب)?\s*(.+)$/))
+  return vNeedCustomer(splitCommandName(m[1]).name,text,r=>{vstop();let ph=String(r.d.phone||'').replace(/\D/g,'');
+   if(!ph){vSay(r.d.name+' مش مكتوب له رقم موبايل');return true}
+   if(ph.startsWith('0020'))ph=ph.slice(2);if(ph.startsWith('0'))ph='20'+ph.slice(1);
+   vSay('بفتح واتساب '+r.d.name);window.open('https://wa.me/'+ph,'_blank');return true});
+ if(m=s.match(/(?:^|\s)(?:امسح|احذف)\s+(?:العميل\s+|عميل\s+)?(.+)$/))
+  return vNeedCustomer(splitCommandName(m[1]).name,text,r=>{vstop();edit(r);
+   $('#vst').textContent='فتحت '+r.d.name+'، أكد المسح من الرسالة اللي هتظهر';$('#del').click();return true});
  if(m=s.match(/(?:^|\s)(?:قول|قولي|قوللي|اقرا|ايه)\s+(?:لي\s+)?(?:المقاس|مقاس|مقاسات|تفاصيل)\s+(?:الخاص\s+)?(?:ب|ل)?\s*(.+)$/))kind='read';
  else if(m=s.match(/(?:^|\s)المقاس الخاص\s+(?:ب|ل)\s*(.+)$/))kind='read';
  else if(m=s.match(/(?:^|\s)(هات|جيب|افتح|عدل|غير)\s+(?:لي\s+)?(?:المقاس|مقاس|مقاسات|بيانات|عميل)\s+(?:الخاص\s+)?(?:ب|ل)?\s*(.+)$/))kind=/عدل|غير/.test(m[1])?'edit':'fetch';
- else if(m=s.match(/(?:^|\s)(?:دور على|ابحث عن)\s+(?:عميل\s+)?(.+)$/))kind='fetch';
  if(!kind)return false;
  let{name,fields}=splitCommandName(m[m.length-1]);if(!name)return false;showVoice();
  let found=findCustomer(name),said=$('#vsaid');said.hidden=false;said.textContent='سمعت: '+text.trim();
@@ -203,7 +245,7 @@ $('#mic').onclick=()=>{showVoice();if('speechSynthesis' in window&&speechSynthes
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){$('#vst').textContent='المتصفح ده مش بيدعم الإدخال بالصوت، افتح التطبيق من كروم واسمح بالمايك';return}
  vfinal='';vlastRead='';vwant=true;vrec=new SR();vrec.lang='ar-EG';vrec.continuous=true;vrec.interimResults=true;vrec.maxAlternatives=1;
- vrec.onstart=()=>{$('#mic').classList.add('listening');$('#miclabel').textContent='بيسمعك';$('#vst').textContent='اتكلم براحتك: قول الخانات وقيمها، أو هات مقاس فلان، أو قول مقاس فلان'};
+ vrec.onstart=()=>{$('#mic').classList.add('listening');$('#miclabel').textContent='بيسمعك';$('#vst').textContent='اتكلم براحتك: قول الخانات وقيمها، أو ابحث عن فلان، أو هات مقاس فلان، أو قول مقاس فلان'};
  vrec.onresult=e=>{let interim='';
   for(let i=e.resultIndex;i<e.results.length;i++){let t=e.results[i][0].transcript.trim();
    if(e.results[i].isFinal){if(t&&!vfinal.endsWith(t))vfinal=(t.startsWith(vfinal.trim())&&vfinal.trim()?t:vfinal+' '+t).trim()}
