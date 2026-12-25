@@ -34,7 +34,8 @@ nav button{padding:8px 4px}
 #mic svg{width:25px;height:25px;flex:0 0 auto}
 #mic.listening{background:linear-gradient(180deg,#ff9a8a,#c62828);color:#fff;border-color:#ff9a8a;animation:micpulse 1s infinite}
 @keyframes micpulse{50%{box-shadow:0 0 30px rgba(255,80,60,.9)}}
-#vbox{position:fixed;left:10px;right:10px;bottom:calc(82px + env(safe-area-inset-bottom));max-width:580px;margin:auto;z-index:3;background:rgba(10,9,6,.97);border:1px solid #c99a2e;border-radius:16px;padding:12px 42px 12px 14px;box-shadow:0 10px 34px rgba(0,0,0,.75),0 0 18px rgba(232,193,90,.25)}
+#vbox{display:none!important;position:fixed;left:10px;right:10px;bottom:calc(82px + env(safe-area-inset-bottom));max-width:580px;margin:auto;z-index:3;background:rgba(10,9,6,.97);border:1px solid #c99a2e;border-radius:16px;padding:12px 42px 12px 14px;box-shadow:0 10px 34px rgba(0,0,0,.75),0 0 18px rgba(232,193,90,.25)}
+#vrestart{position:fixed;left:14px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:30;width:54px;height:54px;min-height:54px;padding:0;border-radius:50%;background:#141005;color:#ffd76e;border:2px solid #c99a2e;font-size:28px;line-height:1;box-shadow:0 6px 20px rgba(0,0,0,.7)}
 #vclose{position:absolute;top:6px;left:6px;min-height:34px;width:34px;padding:0;border-radius:50%;font-size:20px;line-height:1}
 #vst{color:#ffd76e;font-weight:700}
 #vsaid{margin-top:8px;padding:10px;border:1px dashed #6b5518;border-radius:10px;color:#fff;background:#050505;white-space:pre-wrap;max-height:32vh;overflow:auto}
@@ -53,6 +54,7 @@ nav button{padding:8px 4px}
 <section><h3>النسخ الاحتياطية</h3><div class="row"><button id="snap">خد نسخة دلوقتي</button><button id="exp">تصدير المقاسات (JSON)</button></div><label>استرجاع من ملف<input type="file" id="imp" accept=".json,application/json"></label><div id="snaps"></div></section>
 </div></main>
 <div id="vbox" hidden><button type="button" id="vclose" aria-label="إغلاق رسالة الصوت">×</button><div id="vst">قول: الاسم فلان، الطول 145، الكم 60، الوسع 70… أو: ابحث عن فلان، هات مقاس فلان، عدّل مقاس فلان، قول مقاس فلان، احفظ</div><div id="vsaid" hidden></div></div>
+<button type="button" id="vrestart" aria-label="إعادة المحادثة من الأول" title="من الأول">↻</button>
 <nav><button data-v="form">عميل جديد</button><button data-v="list">العملاء</button><button data-v="set">الإعدادات</button><button type="button" id="mic" aria-label="إدخال المقاسات بالصوت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3" fill="currentColor" stroke="none"></rect><circle cx="12" cy="6" r="1.1" fill="#ffe9a8" stroke="none"></circle><path d="M5.5 11a6.5 6.5 0 0 0 13 0"></path><path d="M12 17.5V21"></path><path d="M8.5 21h7"></path></svg><span id="miclabel">المايك</span></button></nav>
 <script>
 const $=s=>document.querySelector(s),ls=localStorage;
@@ -78,7 +80,7 @@ function sync_ui(){document.querySelectorAll('.ch').forEach(r=>[...r.children].f
  $('#rest').value=num($('#total').value)-num($('#paid').value);$('#pb').innerHTML=calls($('#phone').value)}
 function edit(r){cur=r;for(let k in F)$('#'+k).value=r?.d[k]??'';setPhoto(r?.d.photo||'');$('#del').hidden=!r;sync_ui();show('form')}
 function show(v){for(let x of['form','list','set'])$('#'+x).hidden=x!=v;if(v=='list')cards();if(v=='set')snaps();scrollTo(0,0)}
-const showVoice=()=>{$('#vbox').hidden=false};
+const showVoice=()=>{$('#vbox').hidden=true};
 /* الإدخال بالصوت: كلام واحد يتوزع على الخانات حسب اسم كل خانة */
 const VALIAS=[
  ['name',['اسم العميل','اسم الزبون','اسم الراجل','صاحب الجلابية','صاحب الجلابيه','العميل','الزبون','الاسم','اسم']],
@@ -333,6 +335,10 @@ $('#vclose').onclick=()=>{vfinal='';vExecSig='';vAwait=false;vlastRead='';
  vFilledKeys.clear();sync_ui();
  let said=$('#vsaid');said.textContent='';said.hidden=true;
  $('#vst').textContent='اتمسح اللي سمعه، نبدأ من جديد، قول المقاسات';vBeep(520,.1)};
+$('#vrestart').onclick=()=>{vfinal='';vExecSig='';vAwait=false;vlastRead='';vLastParse=0;
+ for(let k of vFilledKeys){let el=$('#'+k);if(el){el.value='';el.classList.remove('vfilled')}}
+ vFilledKeys.clear();sync_ui();vBeep(660,.1);
+ if(vwant){try{vrec?.abort()}catch{}vScheduleRestart(200)}};
 $('#mic').onclick=()=>{showVoice();
  if('speechSynthesis' in window&&speechSynthesis.speaking){vSpeakGen++;speechSynthesis.cancel();vhold=false;
   $('#miclabel').textContent=vwant?'بيسمعك':'المايك';$('#vst').textContent='وقفت الكلام';if(vwant)vScheduleRestart(150);return}
