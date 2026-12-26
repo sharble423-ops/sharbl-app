@@ -187,14 +187,14 @@ function splitCommandName(rest){let m=rest.match(/\s+(الاسم|البلد|رق
 function vSay(msg){vSpeakResume(msg)}
 function vAnswer(msg){vSpeakResume(msg);vhold=true;try{vrec?.abort()}catch{}
  speakText(msg,()=>{vhold=false;if(vwant&&typeof vScheduleRestart=='function')vScheduleRestart(300)})}
-const VASK={'طوله':'m1','طولها':'m1','كمه':'m2','دراعه':'m2','وسعه':'m3','عرضه':'m3','وسع كمه':'m4','خنقته':'m5','رقبته':'m5','قبته':'m6','طول قبته':'m6','وسع قبته':'m7','حجره':'m8','وسع حجره':'m8','شطفته':'m9','بلده':'town','رقمه':'phone','موبايله':'phone','تليفونه':'phone','تلفونه':'phone','حسابه':'total','مقدمه':'paid','عربونه':'paid','عليه':'rest','باقي عليه':'rest','مقاسه':'meas','مقاساته':'meas','تفاصيله':'details','نوع التفصيلة':'type','نوع التفصيله':'type'};
+const VASK={'طوله':'m1','طولها':'m1','كمه':'m2','دراعه':'m2','وسعه':'m3','عرضه':'m3','وسع كمه':'m4','خنقته':'m5','رقبته':'m5','قبته':'m6','طول قبته':'m6','وسع قبته':'m7','حجره':'m8','وسع حجره':'m8','شطفته':'m9','بلده':'town','رقمه':'phone','موبايله':'phone','تليفونه':'phone','تلفونه':'phone','حسابه':'total','مقدمه':'paid','عربونه':'paid','عليه':'rest','باقي عليه':'rest','باقي حسابه':'rest','حسابه باقي':'rest','مقاسه':'meas','مقاساته':'meas','تفاصيله':'details','نوع التفصيلة':'type','نوع التفصيله':'type'};
 function vAsk(name,fieldWord){let key=VASK[fieldWord];if(!key||!name)return false;
  let found=findCustomer(name);
  if(!found.r){vAnswer(found.matches.length?'لقيت أكتر من واحد باسم '+name+': '+found.matches.map(r=>r.d.name).join('، ')+'. قول الاسم كامل':'مش لاقي عميل باسم '+name);return true}
  let r=found.r,d=r.d;
  if(key=='meas'){vAnswer(measText(r));return true}
  if(key=='details'){vAnswer(detailsText(r));return true}
- if(key=='rest'){let n=num(d.rest);vAnswer(n>0?'الباقي على '+d.name+' '+n+' جنيه':n<0?d.name+' ليه عندك '+(-n)+' جنيه':'حساب '+d.name+' خالص، مفيش باقي');return true}
+ if(key=='rest'){let n=num(d.rest);vAnswer(d.name+'، إجمالي الحساب '+num(d.total)+' جنيه، دفع '+num(d.paid)+' جنيه، '+(n>0?'وباقي عليه '+n+' جنيه':n<0?'وليه عندك '+(-n)+' جنيه':'والحساب خالص، مفيش باقي'));return true}
  let val=String(d[key]??'').trim(),label=F[key].replace(' *','');
  if(!val){vAnswer(label+' '+d.name+' مش مكتوب');return true}
  if(key=='phone')val=val.split('').join(' ');
@@ -222,7 +222,7 @@ function vAwaitAnswer(s,text){let t=s.replace(/^(عايز|محتاج|اعرف|أ
  if(meas)return vNeedCustomer(name,text,r=>{vSay(measText(r));return true});
  return voiceCommand('قول مقاس '+name)}
 function voiceCommand(text){let s=vnorm(text),m,kind='';
- let askFields='وسع كمه|طول قبته|وسع قبته|وسع حجره|باقي عليه|طوله|طولها|كمه|دراعه|وسعه|عرضه|خنقته|رقبته|قبته|حجره|شطفته|بلده|رقمه|موبايله|تليفونه|تلفونه|حسابه|مقدمه|عربونه|عليه|مقاسه|مقاساته|تفاصيله';
+ let askFields='باقي حسابه|حسابه باقي|وسع كمه|طول قبته|وسع قبته|وسع حجره|باقي عليه|طوله|طولها|كمه|دراعه|وسعه|عرضه|خنقته|رقبته|قبته|حجره|شطفته|بلده|رقمه|موبايله|تليفونه|تلفونه|حسابه|مقدمه|عربونه|عليه|مقاسه|مقاساته|تفاصيله';
  if(m=s.match(new RegExp('^(?:العميل|الزبون|عميل|زبون)\\s+(.+?)\\s+('+askFields+')\\s+(?:كام|ايه|إيه)$')))return vAsk(m[1],m[2]);
  if((m=s.match(new RegExp('^(.+?)\\s+('+askFields+')\\s+(?:كام|ايه|إيه)$')))&&!VASK[m[1]])return vAsk(m[1].replace(/^(العميل|الزبون)\s+/,''),m[2]);
  if(m=s.match(/^(?:يا\s+)?(شاربل|شربل)(?:\s+(.+))?$/)){vlastRead='';
@@ -249,6 +249,7 @@ function voiceCommand(text){let s=vnorm(text),m,kind='';
   let nm=$('#name').value.trim();$('#save').click();vSay('حفظت '+nm);return true}
  if(/^(امسح الخانات|فضي الخانات|فضى الخانات)$/.test(s)){vstop();showVoice();$('#clear').click();return true}
  if(/^(كم عميل|كام عميل|كم زبون|كام زبون|عدد العملاء|عدد الزباين)( عندي)?$/.test(s)){vSay('عندك '+live().length+' عميل');return true}
+ if(m=s.match(/^(?:باقي حساب|حساب باقي)\s+(?:العميل\s+|الزبون\s+)?(.+?)(?:\s+كام)?$/))return vAsk(splitCommandName(m[1]).name,'باقي حسابه');
  if(m=s.match(/(?:^|\s)(?:عليه كام|باقي|حساب)\s+(?:العميل\s+|الزبون\s+)?(.+?)(?:\s+كام)?$/))
   return vNeedCustomer(splitCommandName(m[1]).name,text,r=>{let d=r.d,n=num(d.rest);
    vAnswer(d.name+'، إجمالي الحساب '+num(d.total)+' جنيه، اداك مقدم '+num(d.paid)+' جنيه، '+(n>0?'والباقي عليه '+n+' جنيه':n<0?'وليه عندك '+(-n)+' جنيه':'والحساب خالص'));return true});
