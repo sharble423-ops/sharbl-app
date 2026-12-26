@@ -1,6 +1,6 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#000000"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#000000"><link rel="manifest" href="manifest.json"><link rel="preconnect" href="https://vyjndusvfpzbshzgfoum.supabase.co"><link rel="icon" href="icon-192.png">
 <title>SHARBL شاربل</title><style>
 :root{--i:#c99a2e;--g:#e8c15a;--bg:#000;--c:#0d0c09}:root{color-scheme:dark}*{box-sizing:border-box}
 body{margin:0;background:radial-gradient(120% 60% at 50% 0%,#171204 0%,#000 55%);color:#f5ead2;font:18px/1.5 system-ui,Tahoma,sans-serif;padding-bottom:90px}
@@ -32,8 +32,7 @@ nav button{flex:1}
 nav button{padding:8px 4px}
 #mic{flex:.82;background:linear-gradient(180deg,#ffe9a8,#e8c15a 55%,#c99a2e);color:#140f02;border-color:#ffe9a8;border-radius:16px;box-shadow:0 0 18px rgba(232,193,90,.5),inset 0 1px 0 rgba(255,255,255,.65);gap:5px;font-size:16px}
 #mic svg{width:25px;height:25px;flex:0 0 auto}
-#mic.listening{background:linear-gradient(180deg,#ff9a8a,#c62828);color:#fff;border-color:#ff9a8a;animation:micpulse 1s infinite}
-@keyframes micpulse{50%{box-shadow:0 0 30px rgba(255,80,60,.9)}}
+#mic.listening{background:linear-gradient(180deg,#ff9a8a,#c62828);color:#fff;border-color:#ff9a8a}
 #vbox{display:none!important;position:fixed;left:10px;right:10px;bottom:calc(82px + env(safe-area-inset-bottom));max-width:580px;margin:auto;z-index:3;background:rgba(10,9,6,.97);border:1px solid #c99a2e;border-radius:16px;padding:12px 42px 12px 14px;box-shadow:0 10px 34px rgba(0,0,0,.75),0 0 18px rgba(232,193,90,.25)}
 #vrestart{position:fixed;left:14px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:30;width:54px;height:54px;min-height:54px;padding:0;border-radius:50%;background:#141005;color:#ffd76e;border:2px solid #c99a2e;font-size:28px;line-height:1;box-shadow:0 6px 20px rgba(0,0,0,.7)}
 #vclose{position:absolute;top:6px;left:6px;min-height:34px;width:34px;padding:0;border-radius:50%;font-size:20px;line-height:1}
@@ -322,7 +321,7 @@ function vStartRec(){if(!vwant||vhold||vStarting)return;
    $('#mic').classList.remove('listening');$('#miclabel').textContent='المايك';
    $('#vst').textContent='المايك مش مسموح له، اسمح للمايك من إعدادات المتصفح وجرب تاني'}
   else if(e.error=='network'){$('#vst').textContent='الإدخال بالصوت محتاج نت، هستنى النت وأكمل لوحدي';vScheduleRestart(3000)}};
- vrec.onend=()=>{vStarting=false;if(vwant&&!vhold)vScheduleRestart(500)};
+ vrec.onend=()=>{vStarting=false;if(vwant&&!vhold)vScheduleRestart(700)};
  vStarting=true;try{vrec.start()}catch{vStarting=false;vScheduleRestart(800)}
  setTimeout(()=>vStarting=false,1500)}
 $('#vclose').onclick=()=>{vfinal='';vExecSig='';vAwait=false;vlastRead='';
@@ -342,7 +341,7 @@ $('#mic').onclick=()=>{showVoice();
  if(!SR){$('#vst').textContent='المتصفح ده مش بيدعم الإدخال بالصوت، افتح التطبيق من كروم واسمح بالمايك';
   return}
  vfinal='';vlastRead='';vAwait=false;vhold=false;vwant=true;vLastHeard=Date.now();vWakeLock();
- clearInterval(vWatch);vWatch=setInterval(()=>{if(vwant&&!vhold&&Date.now()-vLastHeard>20000){vLastHeard=Date.now();vStartRec()}},4000);
+ clearInterval(vWatch);vWatch=setInterval(()=>{if(vwant&&!vhold&&Date.now()-vLastHeard>20000){vLastHeard=Date.now();vStartRec()}},8000);
  vBeep(660,.1);$('#vst').textContent='بيسمعك، قول المقاسات';vStartRec()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&vwant){vWakeLock();vScheduleRestart(300)}});
 const rq=r=>new Promise((y,n)=>{r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)});
@@ -352,8 +351,7 @@ const load=async()=>all=await rq(st('c').getAll());
 const live=()=>all.filter(r=>!r.deleted);
 function status(){let n=all.filter(r=>r.dirty).length,t=ls.last?new Date(+ls.last).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}):'لسه';
  $('#st').textContent=(!navigator.onLine?'مستني النت · محفوظ على التليفون':!ls.tok||n||ls.err?'محفوظ على التليفون'+(ls.err?' · '+ls.err:''):'محفوظ في السحابة')+' | آخر نسخة سحابية: '+t}
-function cards(){let q=lat($('#q').value).trim().toLowerCase();
- $('#cards').innerHTML=live().filter(r=>lat([r.d.name,r.d.town,r.d.phone].join(' ')).toLowerCase().includes(q)).sort((a,b)=>String(a.d.name).localeCompare(String(b.d.name),"ar")).map(({id,d})=>`<div class="card" data-id="${id}">${d.photo?`<img class="th" src="${esc(d.photo)}" alt="">`:''}<b>${esc(d.name)}</b> <small>${esc(d.town)}</small><div>${[['الطول',d.m1],['الوسع',d.m3],['الكم',d.m2]].map(x=>`<span class="tag">${x[0]} ${esc(x[1]||'-')}</span>`).join('')}</div>${d.extras?`<div style="white-space:pre-wrap">إضافات: ${esc(d.extras)}</div>`:''}<div><b>${num(d.rest)>0?'الباقي عليه '+num(d.rest):num(d.rest)<0?'ليه عندك '+-num(d.rest):'الحساب خالص'}</b> | إجمالي ${num(d.total)} / مقدم ${num(d.paid)}</div><div class="row">${calls(d.phone)}</div></div>`).join('')||'<p>مفيش عملاء</p>'}
+let lastCards='';function cards(){let q=lat($('#q').value).trim().toLowerCase();let html=live().filter(r=>lat([r.d.name,r.d.town,r.d.phone].join(' ')).toLowerCase().includes(q)).sort((a,b)=>String(a.d.name).localeCompare(String(b.d.name),"ar")).map(({id,d})=>`<div class="card" data-id="${id}">${d.photo?`<img class="th" src="${esc(d.photo)}" alt="">`:''}<b>${esc(d.name)}</b> <small>${esc(d.town)}</small><div>${[['الطول',d.m1],['الوسع',d.m3],['الكم',d.m2]].map(x=>`<span class="tag">${x[0]} ${esc(x[1]||'-')}</span>`).join('')}</div>${d.extras?`<div style="white-space:pre-wrap">إضافات: ${esc(d.extras)}</div>`:''}<div><b>${num(d.rest)>0?'الباقي عليه '+num(d.rest):num(d.rest)<0?'ليه عندك '+-num(d.rest):'الحساب خالص'}</b> | إجمالي ${num(d.total)} / مقدم ${num(d.paid)}</div><div class="row">${calls(d.phone)}</div></div>`).join('')||'<p>مفيش عملاء</p>';if(html!=lastCards){lastCards=html;$('#cards').innerHTML=html}}
 async function changed(){await load();status();cards();sync()}
 async function snapshot(id=new Date().toLocaleString('sv',{timeZone:'Africa/Cairo'})){await load();if(!live().length)return;await put({id,rows:live()},'s');let k=await rq(st('s').getAllKeys());for(let x of k.slice(0,-10))await rq(st('s','readwrite').delete(x))}
 async function daily(){let [day,time]=new Date().toLocaleString('sv',{timeZone:'Africa/Cairo'}).split(' ');let due=time>='21'?day:new Date(Date.parse(day)-864e5).toISOString().slice(0,10);if((ls.day||'')<due){await snapshot(day+' يومية');ls.day=due;sync()}}
@@ -397,7 +395,7 @@ $('#imp').onchange=async e=>{try{let j=JSON.parse(await e.target.files[0].text()
 const DEF={url:'https://vyjndusvfpzbshzgfoum.supabase.co',key:'sb_publishable_cu4wLxYXjuFqfmzp-niYTQ_5vTU_nRW',em:'sharble423@gmail.com'};for(let k of['url','key','em']){$('#'+k).value=DEF[k];ls.setItem(k,DEF[k])}
 $('#login').onclick=async()=>{for(let k of['url','key','em'])ls.setItem(k,$('#'+k).value.trim().replace(/\/$/,''));try{await auth('password',{email:ls.getItem('em'),password:$('#pw').value});$('#pw').value='';delete ls.err;await sync();alert(ls.err||'تم')}catch(e){alert('الدخول فشل، راجع البيانات والنت')}};
 onoffline=status;ononline=sync;document.onvisibilitychange=()=>{if(!document.hidden){daily();sync()}};
-(async()=>{let o=indexedDB.open('sharbl',1);o.onupgradeneeded=()=>{for(let s of['c','s'])o.result.createObjectStore(s,{keyPath:'id'})};db=await rq(o);await load();edit(null);status();await daily();sync();setInterval(()=>{daily();sync()},60000);
+(async()=>{let o=indexedDB.open('sharbl',1);o.onupgradeneeded=()=>{for(let s of['c','s'])o.result.createObjectStore(s,{keyPath:'id'})};db=await rq(o);await load();edit(null);status();await daily();sync();setInterval(()=>{daily();sync()},180000);
  navigator.storage?.persist?.();
  if('serviceWorker' in navigator){let swReg=null,swReloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
