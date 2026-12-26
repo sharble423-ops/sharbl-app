@@ -326,7 +326,7 @@ function vScheduleRestart(ms=400){setTimeout(()=>{if(vwant&&!vhold)vStartRec()},
 function vStartRec(){if(!vwant||vhold||vStarting)return;
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
  try{vrec?.abort()}catch{}
- vrec=new SR();vrec.lang='ar-EG';vrec.continuous=false;vrec.interimResults=false;vrec.maxAlternatives=1;
+ vrec=new SR();vrec.lang='ar-EG';vrec.continuous=true;vrec.interimResults=false;vrec.maxAlternatives=1;
  vrec.onstart=()=>{vStarting=false;vLastHeard=Date.now();$('#mic').classList.add('listening');$('#miclabel').textContent='بيسمعك';
   if(!vfinal&&!vAwait)$('#vst').textContent='بيسمعك، قول شاربل وأنا أرد عليك، أو قول الخانات وقيمها، أو ابحث عن فلان'};
  vrec.onresult=e=>{vLastHeard=Date.now();let interim='',chunk='';
