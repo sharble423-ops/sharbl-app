@@ -156,9 +156,7 @@ function findCustomer(query){let q=vname(query),qt=q.split(' ').filter(Boolean);
  let top=scored.filter(x=>x.score==scored[0].score);
  return top.length==1?{r:top[0].r,matches:top.map(x=>x.r)}:{matches:top.map(x=>x.r)}}
 let vSpeakGen=0,vAudio=null;
-function vBeep(f=880,d=.12){try{vAudio=vAudio||new(window.AudioContext||window.webkitAudioContext)();
- let o=vAudio.createOscillator(),g=vAudio.createGain();o.frequency.value=f;g.gain.value=.08;
- o.connect(g);g.connect(vAudio.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,vAudio.currentTime+d);o.stop(vAudio.currentTime+d)}catch{}}
+function vBeep(){}
 function speakText(text,cb){if(!('speechSynthesis' in window)){cb&&cb();return false}
  let gen=++vSpeakGen;speechSynthesis.cancel();
  let parts=String(text).split(/(?<=\.)\s+/),chunks=[];
@@ -400,5 +398,11 @@ const DEF={url:'https://vyjndusvfpzbshzgfoum.supabase.co',key:'sb_publishable_cu
 $('#login').onclick=async()=>{for(let k of['url','key','em'])ls.setItem(k,$('#'+k).value.trim().replace(/\/$/,''));try{await auth('password',{email:ls.getItem('em'),password:$('#pw').value});$('#pw').value='';delete ls.err;await sync();alert(ls.err||'تم')}catch(e){alert('الدخول فشل، راجع البيانات والنت')}};
 onoffline=status;ononline=sync;document.onvisibilitychange=()=>{if(!document.hidden){daily();sync()}};
 (async()=>{let o=indexedDB.open('sharbl',1);o.onupgradeneeded=()=>{for(let s of['c','s'])o.result.createObjectStore(s,{keyPath:'id'})};db=await rq(o);await load();edit(null);status();await daily();sync();setInterval(()=>{daily();sync()},60000);
- navigator.serviceWorker?.register('sw.js');navigator.storage?.persist?.()})();
+ navigator.storage?.persist?.();
+ if('serviceWorker' in navigator){let swReg=null,swReloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+   if(swReloaded||vwant)return;swReloaded=true;location.reload()});
+  navigator.serviceWorker.register('sw.js').then(r=>{swReg=r;r.update().catch(()=>{});
+   setInterval(()=>r.update().catch(()=>{}),300000)}).catch(()=>{});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)swReg?.update().catch(()=>{})})}})();
 </script></body></html>
