@@ -163,8 +163,9 @@ function speakText(text,cb){if(!('speechSynthesis' in window)){cb&&cb();return f
  let i=0,keep=setInterval(()=>{if(gen==vSpeakGen)try{speechSynthesis.resume()}catch{}},4000);
  let next=()=>{if(gen!=vSpeakGen)return clearInterval(keep);
   if(i>=chunks.length){clearInterval(keep);$('#miclabel').textContent=vwant?'بيسمعك':'المايك';cb&&cb();return}
-  let u=new SpeechSynthesisUtterance(chunks[i++]);u.lang='ar-EG';u.rate=1.05;
-  let v=speechSynthesis.getVoices().find(v=>/^ar/i.test(v.lang));if(v)u.voice=v;
+  let u=new SpeechSynthesisUtterance(chunks[i++]);u.lang='ar-EG';u.rate=.95;u.pitch=1.15;u.volume=1;
+  let vs=speechSynthesis.getVoices().filter(v=>/^ar/i.test(v.lang));
+  let v=vs.find(v=>/female|salma|amira|hoda|layla|noura|zira/i.test(v.name))||vs.find(v=>/eg/i.test(v.lang))||vs[0];if(v)u.voice=v;
   let done=false,wd=setTimeout(()=>{if(!done&&gen==vSpeakGen){done=true;try{speechSynthesis.cancel()}catch{}next()}},Math.max(5000,u.text.length*220));
   u.onstart=()=>{showVoice();$('#miclabel').textContent='بيقول…'};
   u.onend=u.onerror=()=>{if(done)return;done=true;clearTimeout(wd);next()};
