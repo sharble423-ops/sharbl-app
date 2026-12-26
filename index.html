@@ -311,23 +311,20 @@ function vScheduleRestart(ms=400){setTimeout(()=>{if(vwant&&!vhold)vStartRec()},
 function vStartRec(){if(!vwant||vhold||vStarting)return;
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
  try{vrec?.abort()}catch{}
- vrec=new SR();vrec.lang='ar-EG';vrec.continuous=false;vrec.interimResults=true;vrec.maxAlternatives=1;
+ vrec=new SR();vrec.lang='ar-EG';vrec.continuous=false;vrec.interimResults=false;vrec.maxAlternatives=1;
  vrec.onstart=()=>{vStarting=false;vLastHeard=Date.now();$('#mic').classList.add('listening');$('#miclabel').textContent='بيسمعك';
   if(!vfinal&&!vAwait)$('#vst').textContent='بيسمعك، قول شاربل وأنا أرد عليك، أو قول الخانات وقيمها، أو ابحث عن فلان'};
  vrec.onresult=e=>{vLastHeard=Date.now();let interim='',chunk='';
   for(let i=e.resultIndex;i<e.results.length;i++){let t=e.results[i][0].transcript.trim();
    if(e.results[i].isFinal){if(t&&!vfinal.endsWith(t)){chunk=(chunk+' '+t).trim();vfinal=(t.startsWith(vfinal.trim())&&vfinal.trim()?t:vfinal+' '+t).trim()}}
    else interim+=' '+t}
-  if(chunk){applyVoice(vfinal,true,chunk);return}
-  let now=Date.now();
-  if(interim.trim()&&now-vLastParse>300){vLastParse=now;vInterimCmd(interim.trim());
-   applyVoice((vfinal+' '+interim).trim(),false,'')}};
+  if(chunk)applyVoice(chunk,true,chunk)};
  vrec.onerror=e=>{vStarting=false;
   if(['not-allowed','service-not-allowed','audio-capture'].includes(e.error)){vwant=false;clearInterval(vWatch);
    $('#mic').classList.remove('listening');$('#miclabel').textContent='المايك';
    $('#vst').textContent='المايك مش مسموح له، اسمح للمايك من إعدادات المتصفح وجرب تاني'}
   else if(e.error=='network'){$('#vst').textContent='الإدخال بالصوت محتاج نت، هستنى النت وأكمل لوحدي';vScheduleRestart(3000)}};
- vrec.onend=()=>{vStarting=false;if(vwant&&!vhold)vScheduleRestart(150)};
+ vrec.onend=()=>{vStarting=false;if(vwant&&!vhold)vScheduleRestart(500)};
  vStarting=true;try{vrec.start()}catch{vStarting=false;vScheduleRestart(800)}
  setTimeout(()=>vStarting=false,1500)}
 $('#vclose').onclick=()=>{vfinal='';vExecSig='';vAwait=false;vlastRead='';
